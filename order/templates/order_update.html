@@ -86,6 +86,9 @@ Modifier la commande
                             <a href="{% url 'done_order' instance.id %}" class="btn btn-success me-2" type="submit">
                                 <i class="bi bi-check2-circle me-1"></i>Terminer
                             </a>
+                            <a href="{% url 'invoice_preview' instance.id %}" class="btn btn-outline-primary me-2">
+                                <i class="bi bi-receipt me-1"></i>Voir la facture
+                            </a>
                             <a onclick="return confirm('Supprimer cette commande ?')" href="{% url 'delete_order' instance.id %}" class="btn btn-danger">
                                 <i class="bi bi-trash me-1"></i>Supprimer
                             </a>

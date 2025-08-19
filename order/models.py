@@ -249,12 +249,8 @@ class Payment(models.Model):
         return f'{self.amount} {get_currency_label()}'
 
 
-@receiver(post_delete, sender=OrderItem)
-def delete_order_item(sender, instance, **kwargs):
-    product = instance.product
-    product.qty += instance.qty
-    product.save()
-    instance.order.save()
+# Important: la restauration de stock lors de la suppression d'un OrderItem
+# est gérée dans 'aprovision.signals.annuler_mouvement_vente' pour éviter les doublons
 
 
 # Signal pour mettre à jour automatiquement is_paid quand un paiement est ajouté/supprimé

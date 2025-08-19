@@ -159,6 +159,20 @@ class AppSetting(models.Model):
         verbose_name=_('Seuil d\'alerte stock'),
         help_text=_('Stock sous lequel un produit est considéré en stock faible')
     )
+    company_name = models.CharField(
+        max_length=150,
+        blank=True,
+        default='',
+        verbose_name=_('Nom de l\'entreprise'),
+        help_text=_('Nom commercial affiché sur les factures et l\'interface')
+    )
+    company_logo = models.ImageField(
+        upload_to='logos/',
+        null=True,
+        blank=True,
+        verbose_name=_('Logo de l\'entreprise'),
+        help_text=_('Image du logo (PNG/JPG). Affichée sur les factures et l\'interface')
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

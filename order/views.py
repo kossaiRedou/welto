@@ -2,11 +2,11 @@ from django.views.generic import ListView, CreateView, UpdateView
 from django.utils.decorators import method_decorator
 from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import get_object_or_404, redirect, reverse
+from django.shortcuts import get_object_or_404, redirect, reverse, render
 from django.urls import reverse_lazy
 from django.contrib import messages
 from django.template.loader import render_to_string
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse
 from django.db.models import Sum, Count, Avg, Q
 from django_tables2 import RequestConfig
 from .models import Order, OrderItem, Payment, get_currency_label
@@ -18,6 +18,13 @@ from .tables import ProductTable, OrderItemTable, OrderTable
 import datetime
 import json
 from django.utils import timezone
+from django.template.loader import render_to_string
+from io import BytesIO
+try:
+    from xhtml2pdf import pisa
+    PDF_AVAILABLE = True
+except Exception:
+    PDF_AVAILABLE = False
 
 # Import pour les statistiques de dépenses
 try:
@@ -342,11 +349,100 @@ def delete_order(request, pk):
 
 @login_required
 def done_order_view(request, pk):
-    instance = get_object_or_404(Order, id=pk)
-    # Ne plus forcer is_paid = True automatiquement
-    # instance.is_paid = True  # Commenté pour éviter le marquage automatique
-    # instance.save()
-    return redirect(reverse('create-order'))
+    """Finalise la commande puis redirige vers l'aperçu facture.
+    - Recalcule le total à partir des items
+    - Applique la remise
+    - Met à jour is_paid en fonction des paiements
+    - Nettoie le snapshot de session
+    """
+    order = get_object_or_404(Order, id=pk)
+    # Recalculer les totaux sans dépendre d'un save de chaque item
+    items_total = order.order_items.aggregate(total=Sum('total_price'))['total'] or Decimal('0.00')
+    order.value = Decimal(items_total)
+    order.final_value = Decimal(items_total) - Decimal(order.discount)
+    # Mettre à jour le statut de paiement
+    total_paid_now = order.total_payments()
+    order.is_paid = (total_paid_now >= order.final_value) and (order.final_value > Decimal('0.00'))
+    order.save()
+
+    # Nettoyer le snapshot de session s'il existe
+    session_key = f'order_snapshot_{order.id}'
+    if session_key in request.session:
+        try:
+            del request.session[session_key]
+            request.session.modified = True
+        except Exception:
+            pass
+
+    return redirect('invoice_preview', pk=order.id)
+
+
+@login_required
+def invoice_preview_view(request, pk):
+    order = get_object_or_404(Order, id=pk)
+    # Devise à la volée pour refléter les Paramètres actuels
+    try:
+        currency = get_currency_label()
+    except Exception:
+        currency = CURRENCY
+    items = order.order_items.all()
+    # Charger paramètres entreprise
+    try:
+        from users.models import AppSetting
+        app_settings = AppSetting.get_solo()
+    except Exception:
+        app_settings = None
+    context = {
+        'order': order,
+        'items': items,
+        'currency': currency,
+        'total_payments': order.total_payments(),
+        'remaining_amount': order.remaining_amount(),
+        'client': getattr(order, 'client', None),
+        'pdf_available': PDF_AVAILABLE,
+        'app_settings': app_settings,
+    }
+    return render(request, 'invoice/order_invoice.html', context)
+
+
+@login_required
+def invoice_pdf_view(request, pk):
+    order = get_object_or_404(Order, id=pk)
+    if not PDF_AVAILABLE:
+        messages.error(request, "Génération PDF indisponible. Veuillez installer 'xhtml2pdf'.")
+        return redirect('invoice_preview', pk=order.id)
+
+    try:
+        currency = get_currency_label()
+    except Exception:
+        currency = CURRENCY
+    items = order.order_items.all()
+    try:
+        from users.models import AppSetting
+        app_settings = AppSetting.get_solo()
+    except Exception:
+        app_settings = None
+    context = {
+        'order': order,
+        'items': items,
+        'currency': currency,
+        'total_payments': order.total_payments(),
+        'remaining_amount': order.remaining_amount(),
+        'client': getattr(order, 'client', None),
+        'app_settings': app_settings,
+    }
+
+    html = render_to_string('invoice/order_invoice_pdf.html', context)
+    result = BytesIO()
+    pdf = pisa.CreatePDF(src=html, dest=result)
+    if pdf.err:
+        messages.error(request, 'Erreur lors de la génération de la facture.')
+        return redirect('invoice_preview', pk=order.id)
+
+    response = HttpResponse(result.getvalue(), content_type='application/pdf')
+    filename = f"Facture-{order.title or order.id}.pdf"
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
 
 
 @login_required

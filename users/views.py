@@ -167,7 +167,7 @@ def app_settings_view(request):
 
     settings_obj = AppSetting.get_solo()
     if request.method == 'POST':
-        form = AppSettingForm(request.POST, instance=settings_obj)
+        form = AppSettingForm(request.POST, request.FILES, instance=settings_obj)
         if form.is_valid():
             form.save()
             messages.success(request, 'Paramètres enregistrés avec succès.')

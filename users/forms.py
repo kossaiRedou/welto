@@ -249,12 +249,16 @@ class PasswordChangeForm(forms.Form):
 class AppSettingForm(forms.ModelForm):
     class Meta:
         model = AppSetting
-        fields = ['currency_label', 'low_stock_threshold']
+        fields = ['currency_label', 'low_stock_threshold', 'company_name', 'company_logo']
         labels = {
             'currency_label': "Devise (label)",
             'low_stock_threshold': "Seuil d'alerte stock",
+            'company_name': "Nom de l'entreprise",
+            'company_logo': "Logo de l'entreprise",
         }
         widgets = {
             'currency_label': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ex: GMD, FCFA, €'}),
             'low_stock_threshold': forms.NumberInput(attrs={'class': 'form-control', 'min': 1}),
+            'company_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nom commercial'}),
+            'company_logo': forms.ClearableFileInput(attrs={'class': 'form-control', 'accept': 'image/*'}),
         }

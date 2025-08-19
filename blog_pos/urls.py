@@ -6,7 +6,8 @@ from django.conf.urls.static import static
 from order.views import (HomepageView, OrderUpdateView, CreateOrderView, delete_order,
                          OrderListView, done_order_view, auto_create_order_view,
                          ajax_add_product, ajax_modify_order_item, ajax_search_products, ajax_calculate_results_view,
-                         order_action_view, ajax_calculate_category_view, ajax_add_payment, ajax_delete_payment
+                         order_action_view, ajax_calculate_category_view, ajax_add_payment, ajax_delete_payment,
+                         invoice_preview_view, invoice_pdf_view
                          )
 
 urlpatterns = [
@@ -24,6 +25,10 @@ urlpatterns = [
     path('done/<int:pk>/', done_order_view, name='done_order'),
     path('delete/<int:pk>/', delete_order, name='delete_order'),
     path('action/<int:pk>/<slug:action>/', order_action_view, name='order_action'),
+
+    # Facturation
+    path('invoice/<int:pk>/', invoice_preview_view, name='invoice_preview'),
+    path('invoice/<int:pk>/pdf/', invoice_pdf_view, name='invoice_pdf'),
 
     # Gestion des produits
     path('products/', include('product.urls')),
