@@ -23,9 +23,16 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SECRET_KEY = 'ps$_uwrpjdxab279wynb^&wuletnic2ha)1!krbxv1!4s&6all'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = False
+# et éventuellement
+MIGRATION_MODULES = {"__all__": None}  # si tu sais que ta DB est prête
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    '127.0.0.1',
+    'localhost',
+    '*.localhost',  # Sous-domaines localhost si nécessaire
+    # Ajoutez d'autres domaines si nécessaire en production
+]
 
 
 # Application definition
@@ -57,11 +64,12 @@ LOGOUT_REDIRECT_URL = '/users/login/'
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # Servir fichiers statiques en production
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
-    'django.middleware.csrf.CsrfViewMiddleware',
+    # 'django.middleware.csrf.CsrfViewMiddleware',  # Désactivé pour desktop (pas nécessaire)
     'django.contrib.auth.middleware.AuthenticationMiddleware',
-    'django.contrib.messages.middleware.MessageMiddleware',
+    'django.contrib.messages.middleware.MessageMiddleware',  # Nécessaire pour les messages Django
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'users.middleware.SetupMiddleware',  # Middleware pour la configuration initiale
 ]
@@ -94,6 +102,15 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
+        'OPTIONS': {
+            'init_command': '''
+                PRAGMA journal_mode=WAL;
+                PRAGMA synchronous=NORMAL;
+                PRAGMA cache_size=10000;
+                PRAGMA temp_store=MEMORY;
+                PRAGMA mmap_size=268435456;
+            ''',
+        },
     }
 }
 
@@ -136,6 +153,23 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
+
+# Configuration Whitenoise pour les fichiers statiques en production
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+
+# Configuration de sécurité pour production (DEBUG=False)
+if not DEBUG:
+    # Sécurité HTTPS (optionnel pour desktop local)
+    SECURE_SSL_REDIRECT = False  # False pour desktop local
+    SECURE_BROWSER_XSS_FILTER = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    
+    # Sessions et cookies
+    SESSION_COOKIE_SECURE = False  # False pour desktop local (pas HTTPS)
+    CSRF_COOKIE_SECURE = False     # False pour desktop local
+    
+    # Headers de sécurité
+    X_FRAME_OPTIONS = 'DENY'
 
 # Media files (User uploads)
 MEDIA_URL = '/media/'

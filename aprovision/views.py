@@ -9,6 +9,18 @@ from django.views.generic import ListView, CreateView
 from django.core.paginator import Paginator
 from django.utils import timezone
 from datetime import datetime, timedelta
+
+def parse_date_with_default(date_str, default_func):
+    """
+    Parse une date depuis une chaîne avec gestion d'erreurs et valeur par défaut
+    """
+    try:
+        if date_str and date_str.strip():
+            return datetime.strptime(date_str, '%Y-%m-%d').date()
+        else:
+            return default_func()
+    except (ValueError, TypeError):
+        return default_func()
 import json
 from django.db import models
 from django.urls import reverse_lazy
@@ -31,11 +43,17 @@ def dashboard_view(request):
     date_debut = today - timedelta(days=30)
     date_fin = today
     
-    # Filtres de date depuis la requête
+    # Filtres de date depuis la requête avec gestion d'erreurs
     if request.GET.get('date_debut'):
-        date_debut = datetime.strptime(request.GET.get('date_debut'), '%Y-%m-%d').date()
+        date_debut = parse_date_with_default(
+            request.GET.get('date_debut'),
+            lambda: today - timedelta(days=30)
+        )
     if request.GET.get('date_fin'):
-        date_fin = datetime.strptime(request.GET.get('date_fin'), '%Y-%m-%d').date()
+        date_fin = parse_date_with_default(
+            request.GET.get('date_fin'),
+            lambda: today
+        )
     
     # Filtre par catégorie
     categorie_id = request.GET.get('categorie')
@@ -301,11 +319,17 @@ def ajax_get_dashboard_stats(request):
         date_debut = today - timedelta(days=30)
         date_fin = today
         
-        # Filtres depuis la requête
+        # Filtres depuis la requête avec gestion d'erreurs
         if request.GET.get('date_debut'):
-            date_debut = datetime.strptime(request.GET.get('date_debut'), '%Y-%m-%d').date()
+            date_debut = parse_date_with_default(
+                request.GET.get('date_debut'),
+                lambda: timezone.now().date() - timedelta(days=30)
+            )
         if request.GET.get('date_fin'):
-            date_fin = datetime.strptime(request.GET.get('date_fin'), '%Y-%m-%d').date()
+            date_fin = parse_date_with_default(
+                request.GET.get('date_fin'),
+                lambda: timezone.now().date()
+            )
         
         # Statistiques
         total_depenses = Depense.objects.filter(
@@ -348,11 +372,17 @@ def analytics_dashboard(request):
     date_debut = today.replace(day=1)  # Premier jour du mois
     date_fin = today
     
-    # Filtres depuis la requête
+    # Filtres depuis la requête avec gestion d'erreurs
     if request.GET.get('date_debut'):
-        date_debut = datetime.strptime(request.GET.get('date_debut'), '%Y-%m-%d').date()
+        date_debut = parse_date_with_default(
+            request.GET.get('date_debut'),
+            lambda: timezone.now().date() - timedelta(days=30)
+        )
     if request.GET.get('date_fin'):
-        date_fin = datetime.strptime(request.GET.get('date_fin'), '%Y-%m-%d').date()
+        date_fin = parse_date_with_default(
+            request.GET.get('date_fin'),
+            lambda: timezone.now().date()
+        )
     
     # Filtre par catégorie
     categorie_id = request.GET.get('categorie')
@@ -587,9 +617,15 @@ def analytics_dashboard(request):
 def ajax_analytics_data(request):
     """Endpoint AJAX pour les données analytiques dynamiques"""
     if request.method == 'GET':
-        # Période
-        date_debut = datetime.strptime(request.GET.get('date_debut'), '%Y-%m-%d').date()
-        date_fin = datetime.strptime(request.GET.get('date_fin'), '%Y-%m-%d').date()
+        # Période avec valeurs par défaut
+        date_debut = parse_date_with_default(
+            request.GET.get('date_debut'),
+            lambda: datetime.now().replace(day=1).date()  # Début du mois actuel
+        )
+        date_fin = parse_date_with_default(
+            request.GET.get('date_fin'),
+            lambda: datetime.now().date()  # Date d'aujourd'hui
+        )
         
         # Filtre par catégorie
         categorie_id = request.GET.get('categorie')

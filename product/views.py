@@ -47,7 +47,7 @@ def product_management_home(request):
 @login_required
 def product_list(request):
     """Liste des produits avec recherche et filtres"""
-    products = Product.objects.all().order_by('-id')
+    products = Product.objects.all().order_by('title')
     
     # Recherche
     search = request.GET.get('search', '')
